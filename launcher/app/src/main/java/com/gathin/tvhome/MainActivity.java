@@ -187,6 +187,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
     private boolean showInputsPill = true;
     private TextView btnWifi;
+    private TextView remoteBattery;
+    private RemoteBattery remoteReader;
     /** The network pill's icon as last set, so a refresh that changes nothing does not lay the top bar out again. */
     private int wifiIcon;
     /** The pills have been filled in once; later resumes refresh them after the first frame. */
@@ -438,6 +440,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     };
     /** Keeps the Home clocks moving on Android before 12 when the firmware stops ACTION_TIME_TICK (see ClockRefresh). */
     private ClockRefresh clockRefresh;
+    private final BroadcastReceiver remoteBatteryReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            remoteReader.onBroadcast(intent);
+            updateRemoteBattery();
+        }
+    };
     private final Runnable minuteTick = new Runnable() {
         @Override
         public void run() {
@@ -577,6 +586,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             clockRow.addOnLayoutChangeListener(centerGreeting);
         }
         btnWifi = findViewById(R.id.btnWifi);
+        remoteBattery = findViewById(R.id.remoteBattery);
+        remoteReader = new RemoteBattery(this, this::updateRemoteBattery);
         shamsiDate = findViewById(R.id.shamsiDate);
         stats = findViewById(R.id.stats);
         raceCalendar = cfg.raceCalendar;
@@ -1101,7 +1112,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         updateClockVisibility();
         clockRefresh.start();   // with timeReceiver: while Home is visible, paused or not
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Exported: the Bluetooth app sends these, not the system.
+            registerReceiver(remoteBatteryReceiver, RemoteBattery.filter(), Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(remoteBatteryReceiver, RemoteBattery.filter());
+        }
+        remoteReader.refresh();
+        updateRemoteBattery();
         tileRefresh.onStart();
+    }
+
+    /** The remote pill: the remote's last known battery percent, or gone until one has been read. */
+    private void updateRemoteBattery() {
+        int level = remoteReader.level();
+        if (level < 0) {
+            remoteBattery.setVisibility(View.GONE);
+            return;
+        }
+        String text = getString(R.string.remote_battery_level, level);
+        if (!TextUtils.equals(remoteBattery.getText(), text)) {
+            remoteBattery.setText(text);
+            remoteBattery.setContentDescription(getString(R.string.remote_battery, level));
+        }
+        remoteBattery.setVisibility(View.VISIBLE);
     }
 
     @Override
@@ -1357,6 +1391,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         started = false;
         unregisterReceiver(timeReceiver);
         clockRefresh.stop();
+        unregisterReceiver(remoteBatteryReceiver);
+        remoteReader.stop();
         handler.removeCallbacks(clockCheck);
         stopped = true;
         tileRefresh.onStop();
@@ -2607,6 +2643,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         for (int k = 0; k < n; k++) {
             View button = bar.getChildAt(rtl ? n - 1 - k : k);
             if (button != btnInputs && button.getVisibility() == View.VISIBLE) return button;
+    /** The first top-bar button after Inputs that is shown and takes focus, in bar order (top_bar_apps, the network pill,
+     *  ...; not the remote battery pill); Settings is always there. */
+    private View firstTopButton() {
+        ViewGroup bar = findViewById(R.id.topButtons);
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View button = bar.getChildAt(i);
+            if (button != btnInputs && button.getVisibility() == View.VISIBLE && button.isFocusable()) return button;
         }
         return findViewById(R.id.btnSettings);
     }
