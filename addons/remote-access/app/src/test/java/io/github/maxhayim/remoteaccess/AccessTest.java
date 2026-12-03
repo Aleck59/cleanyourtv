@@ -9,10 +9,18 @@ import org.junit.Test;
 public class AccessTest {
     @Test
     public void adbStates() {
-        assertEquals(Access.Adb.OFF, Access.adb(false, true, 5555));
+        assertEquals(Access.Adb.OFF, Access.adb(false, false, -1));
+        assertEquals(Access.Adb.OFF, Access.adb(false, false, 5555));
         assertEquals(Access.Adb.USB_ONLY, Access.adb(true, false, -1));
         assertEquals(Access.Adb.NETWORK, Access.adb(true, false, 5555));
         assertEquals(Access.Adb.NETWORK, Access.adb(true, true, -1));
+    }
+
+    @Test
+    public void wirelessDebuggingWithUsbDebuggingOff() {
+        // Xiaomi TV Box S 3rd gen (MiTV-AFMU0), Google TV 14: adb_enabled 0, adb_wifi_enabled 1, and port 5555 answers.
+        assertEquals(Access.Adb.NETWORK, Access.adb(false, true, 5555));
+        assertEquals(Access.Adb.NETWORK, Access.adb(false, true, -1));
     }
 
     @Test
@@ -45,5 +53,15 @@ public class AccessTest {
         assertEquals("Not installed", Access.tailscale(false, null));
         assertEquals("Installed, not connected", Access.tailscale(true, null));
         assertEquals("Connected, 100.64.0.1", Access.tailscale(true, "100.64.0.1"));
+    }
+
+    @Test
+    public void persistPortWhenServicePortIsUnset() {
+        assertEquals(5555, Access.tcpPort(null, "5555"));
+        assertEquals(5555, Access.tcpPort("", "5555"));
+        assertEquals(5556, Access.tcpPort("5556", "5555"));
+        assertEquals(-1, Access.tcpPort(null, null));
+        assertEquals(-1, Access.tcpPort("0", "x"));
+        assertEquals(-1, Access.tcpPort("0", "5555"));
     }
 }

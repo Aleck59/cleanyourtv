@@ -10,8 +10,10 @@ final class Access {
     /**
      * What ADB can be reached by. adb_enabled is the developer-options switch; a TCP port (adb tcpip) or wireless
      * debugging makes it reachable over the network, which is what matters on a TV with no USB cable in.
+     * Some firmware keeps wireless debugging, and its port, up with adb_enabled at 0 (Xiaomi MiTV-AFMU0).
      */
     static Adb adb(boolean enabled, boolean wireless, int tcpPort) {
+        if (wireless) return Adb.NETWORK;
         if (!enabled) return Adb.OFF;
         return wireless || tcpPort > 0 ? Adb.NETWORK : Adb.USB_ONLY;
     }
@@ -27,7 +29,7 @@ final class Access {
         }
     }
 
-    /** -1 for an unset, empty or odd service.adb.tcp.port value. */
+    /** -1 for an unset, empty or odd port property value. */
     static int port(String prop) {
         if (prop == null) return -1;
         try {
@@ -36,6 +38,11 @@ final class Access {
         } catch (NumberFormatException e) {
             return -1;
         }
+    }
+
+    /** adbd's own order: persist.adb.tcp.port only while service.adb.tcp.port is empty ("adb usb" sets it to 0). */
+    static int tcpPort(String service, String persist) {
+        return service == null || service.trim().isEmpty() ? port(persist) : port(service);
     }
 
     /** Tailscale gives each device an address in 100.64.0.0/10 (the carrier-grade NAT range). */

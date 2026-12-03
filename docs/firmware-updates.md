@@ -11,17 +11,28 @@ compare the TV with the list you applied.
 The check and `--fix` reach the TV over network ADB. If you closed ADB as
 [Isn't ADB access a security hole?](faq.md#isnt-adb-access-a-security-hole) describes, open it again first: USB
 debugging, and Network/ADB debugging if the TV has it, back on as in [Quick start](../README.md#quick-start)
-step 1. On a TV whose port 5555 only opens through Wireless debugging, switch that on as well, pair
-it again with the stock `adb` and run `adb tcpip 5555`, as in [Doing it by hand](../README.md#doing-it-by-hand).
-Closing revoked this computer's authorisation, so accept "Allow USB debugging?" on the TV when the
-check connects. While ADB is closed the check can only report "could not reach the TV", even with
-the TV on and `TV_HOST` right. Close ADB the same way once you are done. With it open:
+step 1. On a TV whose port 5555 only opens through Wireless debugging, switch that on as well and pair
+it again with the stock `adb`. From there either route works: `adb tcpip 5555`, as in
+[Doing it by hand](../README.md#doing-it-by-hand), which usually lasts only until the TV reboots, or
+keeping 5555 closed and checking over the paired transport, which the paragraph after the command below
+describes.
+Closing revoked this computer's authorisation, so the 5555 route asks "Allow USB debugging?" on the TV
+when the check connects, where the paired route asks for nothing: its code was entered when you paired.
+While ADB is closed the check can only report "could not reach the TV", even with the TV on and `TV_HOST`
+right. Close ADB the same way once you are done. With it open:
 
 ```bash
 TV_HOST=192.168.1.50 tools/venv/bin/python -I tools/check.py examples/<your tv>/debloat.txt
 ```
 
 On Windows the same command is `tools\venv\Scripts\python.exe -I tools\check.py <list>`.
+
+A TV that only offers Wireless debugging does not need the plaintext port at all: leave `adb tcpip 5555`
+out, point `TV_ADB_BINARY` at the same platform-tools `adb` and `TV_HOST` at the Wireless debugging
+connection port, and the check goes through the already paired transport, with nothing listening on 5555
+and no "Allow USB debugging?" prompt to accept
+([tools/native-adb.md](../tools/native-adb.md)). Read that port again before each run, since it changes
+when Wireless debugging is toggled.
 
 ## Exit codes, and a weekly job
 
@@ -38,8 +49,9 @@ well, and a weekly job on a home server or a Pi is enough to hear about it:
 ```
 
 `TV_HOST` is read before any of that: a run that leaves it unset stops in `tools/tv.py` with its own
-message and also exits 1, so set it in the job line, as above, where cron does not inherit it from
-your shell.
+message and exits 2, the code for a check that never ran, so set it in the job line, as above, where
+cron does not inherit it from your shell. A job on a computer where the tools' venv is gone answers 2
+the same way, naming the line that builds it.
 
 The job only gets an answer from a TV that keeps network ADB listening between runs and has
 accepted "Allow USB debugging?" for the computer that runs it with "Always allow from this computer"
@@ -95,3 +107,25 @@ list disables cannot be the one Home stays on.
 
 Lists that also disable the updater get no updates at all. To install one, re-enable the updater on
 the TV, let it update, run `check.py --fix`, and disable the updater again.
+
+## When the update does not boot
+
+Everything above assumes the update installs. There is a case where it does not: the TV downloads
+it, reboots, and does not come up.
+
+One report of that, [#4619](https://github.com/Gathin23/cleanyourtv/issues/4619), on a Xiaomi TV S
+Pro 100 Mini LED 2025 (MiTV-MFFU0, `finch`, China firmware `OS3.0.115.0.UFFMATV`, HyperOS 3) cleaned
+with `examples/xiaomi-mitv-mffu0/debloat.txt`, a list that keeps the updater on: the OTA to HyperOS 4
+did not boot, and the set came back only after clearing the user data from the recovery menu. The
+owner's way through it, and the part worth planning for, is a factory reset *before* the update: boot
+the set, reset it, then take the update, which then completed.
+
+The report names no package and carries no log, so nothing here says which line of a list did it, or
+that a list did. A `pm list packages` and the `logcat` from a set that fails this way are what would
+answer it, and the issue is the place to put them.
+
+A factory reset costs the cleanup as well as the data: every package comes back, and a launcher this
+repo installed is gone with it, so install it again and apply the list again afterwards. On this set
+that means rebuilding under the allowlisted application id its folder's header describes. Where the
+TV still answers over ADB after a failed update, `tools/restore.sh <list>` puts the system back
+without the recovery menu, as [the restore page](restore.md) describes.

@@ -20,7 +20,16 @@ sky-blue glow; on any other Android TV home it is an ordinary app.
 
 ## Options
 
-Set in `app/src/main/res/values/options.xml` before building. With the defaults the page is as above.
+Open **Weather settings** beside **Change city** at the bottom of the page. Use Up/Down and OK to change
+units, forecast length, both units, humidity and wind. Back cancels a unit/day picker; **Done** or Back
+closes settings. Choices are saved on this TV and survive closing the app and restarting the TV.
+
+Display changes use the current reading, without another network request or changing its update time.
+Changing the forecast length fetches once when settings closes. **Reset weather settings** restores the
+build defaults without changing the city.
+
+`app/src/main/res/values/options.xml` still sets the defaults for a fresh installation and for Reset.
+Saved choices override these defaults. With no saved choices the page is as above.
 
 | Option | Default | What it does |
 |---|---|---|
@@ -29,8 +38,6 @@ Set in `app/src/main/res/values/options.xml` before building. With the defaults 
 | `show_wind` | `false` | The wind speed now in km/h, after "Feels like" (mph with `temperature_unit` `f`). |
 | `temperature_unit` | `c` | `f` shows degrees Fahrenheit for the temperature now, feels-like and the days' highs and lows, converted from the reading before rounding. |
 | `show_both_units` | `false` | The temperature now in the other unit too, at the start of the "Feels like" line ("22°C · Feels like 70°"). |
-
-![A week, with humidity and wind](https://raw.githubusercontent.com/majnioui/cleanyourtv-contrib/pr-assets/addon-weather-week/weather-options.png)
 
 ## Permissions
 
